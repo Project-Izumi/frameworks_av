@@ -164,7 +164,7 @@ private:
     uint64_t mElstInitialEmptyEditTicks;
 
     size_t parseNALSize(const uint8_t *data) const;
-    status_t parseChunk(off64_t *offset);
+    status_t parseChunk(off64_t *offset, int depth = 0);
     status_t parseTrackFragmentHeader(off64_t offset, off64_t size);
     status_t parseTrackFragmentRun(off64_t offset, off64_t size);
     status_t parseSampleAuxiliaryInformationSizes(off64_t offset, off64_t size);
@@ -5089,7 +5089,10 @@ media_status_t MPEG4Source::stop() {
     return AMEDIA_OK;
 }
 
-status_t MPEG4Source::parseChunk(off64_t *offset) {
+status_t MPEG4Source::parseChunk(off64_t *offset, int depth) {
+    if (depth > 100) {
+        return ERROR_MALFORMED;
+    }
     uint32_t hdr[2];
     if (mDataSource->readAt(*offset, hdr, 8) < 8) {
         return ERROR_IO;
@@ -5130,7 +5133,7 @@ status_t MPEG4Source::parseChunk(off64_t *offset) {
                 mCurrentMoofSize = chunk_data_size;
             }
             while (*offset < stop_offset) {
-                status_t err = parseChunk(offset);
+                status_t err = parseChunk(offset, depth + 1);
                 if (err != OK) {
                     return err;
                 }
@@ -5167,8 +5170,11 @@ status_t MPEG4Source::parseChunk(off64_t *offset) {
                     if (chunk_type == FOURCC("moof")) {
                         mNextMoofOffset = *offset;
                         break;
-                    } else if (chunk_type == FOURCC("mdat")) {
-                        parseChunk(offset);
+                    } else if (chunk_type == FOURCC("mdat") && chunk_size > 0) {
+                        status_t err = parseChunk(offset, depth + 1);
+                        if (err != OK) {
+                            return err;
+                        }
                         continue;
                     } else if (chunk_size == 0) {
                         break;
@@ -6519,7 +6525,7 @@ media_status_t MPEG4Source::fragmentedRead(
 
     if (!mIsAVC && !mIsHEVC && !(mIsDolbyVision && mNALLengthSize)) {
         if (newBuffer) {
-            if (!isInRange((size_t)0u, mBuffer->size(), size)) {
+            if (!isInRange((size_t)0u, mBuffer->size() + 1, size)) {
                 mBuffer->release();
                 mBuffer = NULL;
 
@@ -6582,7 +6588,7 @@ media_status_t MPEG4Source::fragmentedRead(
         bool isMalFormed = false;
         int32_t max_size;
         if (!AMediaFormat_getInt32(mFormat, AMEDIAFORMAT_KEY_MAX_INPUT_SIZE, &max_size)
-                || !isInRange((size_t)0u, (size_t)max_size, size)) {
+                || !isInRange((size_t)0u, (size_t)max_size + 1, size)) {
             isMalFormed = true;
         } else {
             data = mSrcBuffer;
