@@ -120,12 +120,22 @@ void AudioPolicyService::onFirstRef()
         mUidPolicy = uidPolicy;
         mSensorPrivacyPolicy = sensorPrivacyPolicy;
     }
-    uidPolicy->registerSelf();
-    sensorPrivacyPolicy->registerSelf();
+    auto registerPolicies = [this, uidPolicy, sensorPrivacyPolicy]() {
+        uidPolicy->registerSelf();
+        sensorPrivacyPolicy->registerSelf();
+        mCapturePoliciesReady.store(true);
+    };
+    if (property_get_bool("ro.izumi.early_playback", false)) {
+        // Both observers wait for system_server. Boot sound only needs output.
+        mCapturePolicyThread = std::thread(registerPolicies);
+    } else {
+        registerPolicies();
+    }
 }
 
 AudioPolicyService::~AudioPolicyService()
 {
+    if (mCapturePolicyThread.joinable()) mCapturePolicyThread.join();
     mAudioCommandThread->exit();
     mOutputCommandThread->exit();
 

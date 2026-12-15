@@ -18,6 +18,7 @@
 #define ANDROID_AUDIOPOLICYSERVICE_H
 
 #include <android-base/thread_annotations.h>
+#include <thread>
 #include <cutils/misc.h>
 #include <cutils/config_utils.h>
 #include <cutils/compiler.h>
@@ -914,6 +915,10 @@ private:
     audio_mode_t mPhoneState GUARDED_BY(mLock);
     uid_t mPhoneStateOwnerUid GUARDED_BY(mLock);
 
+    // Playback can be published before system_server. Keep capture closed
+    // until both recording policies have completed normal registration.
+    std::atomic_bool mCapturePoliciesReady{false};
+    std::thread mCapturePolicyThread;
     sp<UidPolicy> mUidPolicy GUARDED_BY(mLock);
     sp<SensorPrivacyPolicy> mSensorPrivacyPolicy GUARDED_BY(mLock);
 

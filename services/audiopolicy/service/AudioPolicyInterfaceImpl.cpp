@@ -432,7 +432,7 @@ status_t AudioPolicyService::getInputForAttr(const audio_attributes_t *attr,
                                              audio_port_handle_t *selectedDeviceId,
                                              audio_port_handle_t *portId)
 {
-    if (mAudioPolicyManager == NULL) {
+    if (!mCapturePoliciesReady.load() || mAudioPolicyManager == NULL) {
         return NO_INIT;
     }
 
@@ -577,7 +577,7 @@ std::string AudioPolicyService::getDeviceTypeStrForPortId(audio_port_handle_t po
 
 status_t AudioPolicyService::startInput(audio_port_handle_t portId)
 {
-    if (mAudioPolicyManager == NULL) {
+    if (!mCapturePoliciesReady.load() || mAudioPolicyManager == NULL) {
         return NO_INIT;
     }
     sp<AudioRecordClient> client;
